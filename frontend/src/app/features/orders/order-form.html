@@ -1,0 +1,142 @@
+<a class="page-back" routerLink="/orders"><i class="bi bi-arrow-left"></i> Commandes</a>
+<header class="page-header">
+  <div>
+    <h1 class="page-title">{{ isEdit() ? 'Modifier la commande' : 'Nouvelle commande' }}</h1>
+    <p class="page-subtitle">La commande est enregistrée en brouillon : le stock ne change qu'à sa validation.</p>
+  </div>
+</header>
+
+@if (loading()) {
+  <div class="loading-state"><span class="spinner-border spinner-border-sm text-primary"></span> Chargement…</div>
+} @else {
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <section class="card mb-4">
+      <div class="card-header">
+        <h2 class="card-title"><i class="bi bi-info-circle"></i> Informations</h2>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-8">
+            <label class="form-label" for="clientId">Client <span class="required">*</span></label>
+            <select id="clientId" class="form-select" formControlName="clientId"
+                    [class.is-invalid]="form.controls.clientId.invalid && form.controls.clientId.touched">
+              <option [ngValue]="0" disabled>— Choisir un client —</option>
+              @for (client of clients(); track client.id) {
+                <option [ngValue]="client.id">{{ client.lastName }} {{ client.firstNameOrCompany }}</option>
+              }
+            </select>
+            <div class="invalid-feedback">Une commande doit avoir un client.</div>
+            @if (clients().length === 0) {
+              <div class="form-text">Aucun client : <a routerLink="/clients/new">créez-en un d'abord</a>.</div>
+            }
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="orderDate">Date de commande <span class="required">*</span></label>
+            <input id="orderDate" type="date" class="form-control" formControlName="orderDate" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card card-table">
+      <div class="card-header">
+        <h2 class="card-title"><i class="bi bi-cart3"></i> Articles</h2>
+        <span class="text-muted small">{{ lines.length }} ligne{{ lines.length > 1 ? 's' : '' }}</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table align-middle order-lines">
+          <thead>
+            <tr>
+              <th>Produit</th>
+              <th style="width: 150px">Quantité</th>
+              <th class="text-end">Prix unitaire HT</th>
+              <th class="text-end">Total ligne</th>
+              <th style="width: 56px"><span class="visually-hidden">Supprimer</span></th>
+            </tr>
+          </thead>
+          <tbody formArrayName="lines">
+            @for (line of lines.controls; track line; let i = $index) {
+              <tr [formGroupName]="i">
+                <td style="min-width: 260px">
+                  <select class="form-select" formControlName="productId" aria-label="Produit"
+                          [class.is-invalid]="line.controls.productId.invalid && line.controls.productId.touched">
+                    <option [ngValue]="0" disabled>— Choisir un produit —</option>
+                    @for (product of products(); track product.id) {
+                      <option [ngValue]="product.id">
+                        {{ product.reference }} · {{ product.name }} (stock : {{ product.stockQuantity }})
+                      </option>
+                    }
+                  </select>
+                </td>
+                <td>
+                  <input type="number" min="1" step="1" class="form-control" formControlName="quantity" aria-label="Quantité"
+                         [class.is-invalid]="(line.controls.quantity.invalid && line.controls.quantity.touched) || exceedsStock(line)" />
+                  @if (exceedsStock(line)) {
+                    <div class="invalid-feedback">Stock disponible : {{ productOf(line)?.stockQuantity }}</div>
+                  } @else if (line.controls.quantity.invalid && line.controls.quantity.touched) {
+                    <div class="invalid-feedback">Quantité &gt; 0</div>
+                  }
+                </td>
+                <td class="text-end text-nowrap text-muted">{{ unitPrice(line) | number: '1.3-3' }}</td>
+                <td class="text-end text-nowrap fw-semibold">{{ lineTotal(line) | number: '1.3-3' }}</td>
+                <td class="text-end">
+                  <button type="button" class="btn btn-icon btn-icon-danger" (click)="removeLine(i)"
+                          title="Supprimer la ligne" aria-label="Supprimer la ligne">
+                    <i class="bi bi-trash3"></i>
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="text-center text-muted py-4">Aucun produit dans la commande.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer">
+        <button type="button" class="btn btn-white btn-sm" (click)="addLine()">
+          <i class="bi bi-plus-lg"></i> Ajouter un produit
+        </button>
+      </div>
+    </section>
+
+    <div class="row g-4 align-items-start mt-0">
+      <div class="col-lg-6 col-xl-7">
+        <div class="alert alert-info d-flex gap-2 mb-0">
+          <i class="bi bi-info-circle-fill"></i>
+          <div>
+            Les prix unitaires viennent du catalogue. À l'enregistrement, le serveur recalcule les totaux
+            et vérifie le stock disponible.
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6 col-xl-5">
+        <aside class="card">
+          <div class="card-header">
+            <h2 class="card-title"><i class="bi bi-calculator"></i> Récapitulatif</h2>
+          </div>
+          <div class="card-body">
+            <dl class="totals">
+              <div><dt>Articles</dt><dd>{{ itemCount() }}</dd></div>
+              <div><dt>Total HT</dt><dd>{{ totalHT() | number: '1.3-3' }} TND</dd></div>
+              <div><dt>TVA ({{ vatRate * 100 }} %)</dt><dd>{{ totalTTC() - totalHT() | number: '1.3-3' }} TND</dd></div>
+              <div class="totals-grand"><dt>Total TTC</dt><dd>{{ totalTTC() | number: '1.3-3' }} TND</dd></div>
+            </dl>
+          </div>
+          <div class="card-footer d-flex flex-wrap justify-content-end gap-2">
+            <a class="btn btn-white" routerLink="/orders">Annuler</a>
+            <button class="btn btn-primary" type="submit" [disabled]="saving()">
+              @if (saving()) {
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+              } @else {
+                <i class="bi bi-check2"></i>
+              }
+              Enregistrer en brouillon
+            </button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </form>
+}
