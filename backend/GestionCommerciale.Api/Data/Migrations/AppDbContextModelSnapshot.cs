@@ -82,11 +82,19 @@ namespace GestionCommerciale.Api.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<decimal>("TotalDiscounts")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
                     b.Property<decimal>("TotalHT")
                         .HasPrecision(18, 3)
                         .HasColumnType("decimal(18,3)");
 
                     b.Property<decimal>("TotalTTC")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<decimal>("TotalTaxes")
                         .HasPrecision(18, 3)
                         .HasColumnType("decimal(18,3)");
 
@@ -97,6 +105,42 @@ namespace GestionCommerciale.Api.Data.Migrations
                     b.HasIndex("Number");
 
                     b.ToTable("Orders", (string)null);
+                });
+
+            modelBuilder.Entity("GestionCommerciale.Api.Entities.OrderDiscount", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.ToTable("OrderDiscounts", (string)null);
                 });
 
             modelBuilder.Entity("GestionCommerciale.Api.Entities.OrderLine", b =>
@@ -131,6 +175,47 @@ namespace GestionCommerciale.Api.Data.Migrations
                     b.HasIndex("ProductId");
 
                     b.ToTable("OrderLines", (string)null);
+                });
+
+            modelBuilder.Entity("GestionCommerciale.Api.Entities.OrderTax", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TaxId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("TaxId");
+
+                    b.ToTable("OrderTaxes", (string)null);
                 });
 
             modelBuilder.Entity("GestionCommerciale.Api.Entities.Product", b =>
@@ -171,6 +256,39 @@ namespace GestionCommerciale.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Products", (string)null);
+                });
+
+            modelBuilder.Entity("GestionCommerciale.Api.Entities.Tax", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Taxes", (string)null);
                 });
 
             modelBuilder.Entity("GestionCommerciale.Api.Entities.Client", b =>
@@ -235,6 +353,17 @@ namespace GestionCommerciale.Api.Data.Migrations
                     b.Navigation("Client");
                 });
 
+            modelBuilder.Entity("GestionCommerciale.Api.Entities.OrderDiscount", b =>
+                {
+                    b.HasOne("GestionCommerciale.Api.Entities.Order", "Order")
+                        .WithMany("Discounts")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("GestionCommerciale.Api.Entities.OrderLine", b =>
                 {
                     b.HasOne("GestionCommerciale.Api.Entities.Order", "Order")
@@ -254,6 +383,25 @@ namespace GestionCommerciale.Api.Data.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("GestionCommerciale.Api.Entities.OrderTax", b =>
+                {
+                    b.HasOne("GestionCommerciale.Api.Entities.Order", "Order")
+                        .WithMany("Taxes")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GestionCommerciale.Api.Entities.Tax", "Tax")
+                        .WithMany()
+                        .HasForeignKey("TaxId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Tax");
+                });
+
             modelBuilder.Entity("GestionCommerciale.Api.Entities.Client", b =>
                 {
                     b.Navigation("Orders");
@@ -261,7 +409,11 @@ namespace GestionCommerciale.Api.Data.Migrations
 
             modelBuilder.Entity("GestionCommerciale.Api.Entities.Order", b =>
                 {
+                    b.Navigation("Discounts");
+
                     b.Navigation("Lines");
+
+                    b.Navigation("Taxes");
                 });
 
             modelBuilder.Entity("GestionCommerciale.Api.Entities.Product", b =>

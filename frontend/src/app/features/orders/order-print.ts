@@ -2,7 +2,8 @@ import { Component, computed, input } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { COMPANY } from '../../core/company';
 import { Address, ClientDetails } from '../../core/models/client.model';
-import { OrderDetails, VAT_RATE } from '../../core/models/order.model';
+import { OrderDetails } from '../../core/models/order.model';
+import { labelWithRate } from '../../core/models/amount.model';
 import { ORDER_STATUS_LABELS } from '../../shared/order-status-badge';
 
 @Component({
@@ -84,8 +85,18 @@ import { ORDER_STATUS_LABELS } from '../../shared/order-status-badge';
       <section class="print-summary">
         <p class="print-note">{{ o.lines.length }} ligne(s) · {{ itemCount() }} article(s)<br />Montants exprimés en dinars tunisiens (TND).</p>
         <table class="print-totals">
+          @if (o.discounts.length > 0) {
+            <tr><th>Total des lignes</th><td>{{ o.subtotalHT | number: '1.3-3' }}</td></tr>
+            @for (discount of o.discounts; track $index) {
+              <tr><th>{{ labelWithRate(discount) }}</th><td>− {{ discount.amount | number: '1.3-3' }}</td></tr>
+            }
+            <tr><th>Total remises</th><td>− {{ o.totalDiscounts | number: '1.3-3' }}</td></tr>
+          }
           <tr><th>Total HT</th><td>{{ o.totalHT | number: '1.3-3' }}</td></tr>
-          <tr><th>TVA {{ vatRate * 100 }} %</th><td>{{ o.totalVAT | number: '1.3-3' }}</td></tr>
+          @for (tax of o.taxes; track tax.taxId) {
+            <tr><th>{{ labelWithRate(tax) }}</th><td>{{ tax.amount | number: '1.3-3' }}</td></tr>
+          }
+          <tr><th>Total taxes</th><td>{{ o.totalTaxes | number: '1.3-3' }}</td></tr>
           <tr class="print-grand"><th>Total TTC</th><td>{{ o.totalTTC | number: '1.3-3' }} TND</td></tr>
         </table>
       </section>
@@ -113,7 +124,7 @@ export class OrderPrint {
   readonly client = input<ClientDetails | null>(null);
 
   protected readonly company = COMPANY;
-  protected readonly vatRate = VAT_RATE;
+  protected readonly labelWithRate = labelWithRate;
   protected readonly statusLabels = ORDER_STATUS_LABELS;
   protected readonly printedAt = new Date();
 

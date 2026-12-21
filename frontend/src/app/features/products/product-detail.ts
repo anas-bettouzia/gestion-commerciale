@@ -1,7 +1,6 @@
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { VAT_RATE } from '../../core/models/order.model';
 import { Product } from '../../core/models/product.model';
 import { ProductService } from '../../core/services/product.service';
 import { StockBadge } from '../../shared/stock-badge';
@@ -53,10 +52,6 @@ import { ignoreHandledError } from '../../core/interceptors/error.interceptor';
                   <dd class="stat-value">{{ p.unitPriceHT | number: '1.3-3' }} <small>TND</small></dd>
                 </div>
                 <div>
-                  <dt>Prix TTC (TVA {{ vatRate * 100 }} %)</dt>
-                  <dd class="fw-semibold">{{ p.unitPriceHT * (1 + vatRate) | number: '1.3-3' }} TND</dd>
-                </div>
-                <div>
                   <dt>Quantité en stock</dt>
                   <dd class="d-flex align-items-center gap-2">
                     <span class="fw-semibold">{{ p.stockQuantity }} {{ p.stockQuantity > 1 ? 'unités' : 'unité' }}</span>
@@ -77,7 +72,6 @@ export class ProductDetail implements OnInit {
   readonly id = input.required<string>();
 
   private readonly productService = inject(ProductService);
-  protected readonly vatRate = VAT_RATE;
   protected readonly product = signal<Product | null>(null);
 
   ngOnInit(): void {

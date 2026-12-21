@@ -13,6 +13,9 @@ public class AppDbContext : DbContext
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
+    public DbSet<Tax> Taxes => Set<Tax>();
+    public DbSet<OrderTax> OrderTaxes => Set<OrderTax>();
+    public DbSet<OrderDiscount> OrderDiscounts => Set<OrderDiscount>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -20,6 +23,9 @@ public class AppDbContext : DbContext
         ConfigureProduct(modelBuilder);
         ConfigureOrder(modelBuilder);
         ConfigureOrderLine(modelBuilder);
+        ConfigureTax(modelBuilder);
+        ConfigureOrderTax(modelBuilder);
+        ConfigureOrderDiscount(modelBuilder);
     }
 
     private static void ConfigureClient(ModelBuilder modelBuilder)
@@ -67,6 +73,8 @@ public class AppDbContext : DbContext
             entity.Property(o => o.Number).HasMaxLength(30);
             entity.HasIndex(o => o.Number);
             entity.Property(o => o.TotalHT).HasPrecision(18, 3);
+            entity.Property(o => o.TotalDiscounts).HasPrecision(18, 3);
+            entity.Property(o => o.TotalTaxes).HasPrecision(18, 3);
             entity.Property(o => o.TotalTTC).HasPrecision(18, 3);
 
             entity.Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
@@ -95,6 +103,56 @@ public class AppDbContext : DbContext
                   .WithMany(p => p.OrderLines)
                   .HasForeignKey(l => l.ProductId)
                   .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureTax(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Tax>(entity =>
+        {
+            entity.ToTable("Taxes");
+            entity.Property(t => t.Label).HasMaxLength(100).IsRequired();
+            entity.Property(t => t.Type).HasConversion<string>().HasMaxLength(20);
+            entity.Property(t => t.Value).HasPrecision(18, 3);
+        });
+    }
+
+    private static void ConfigureOrderTax(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<OrderTax>(entity =>
+        {
+            entity.ToTable("OrderTaxes");
+            entity.Property(t => t.Label).HasMaxLength(100).IsRequired();
+            entity.Property(t => t.Type).HasConversion<string>().HasMaxLength(20);
+            entity.Property(t => t.Value).HasPrecision(18, 3);
+            entity.Property(t => t.Amount).HasPrecision(18, 3);
+
+            entity.HasOne(t => t.Order)
+                  .WithMany(o => o.Taxes)
+                  .HasForeignKey(t => t.OrderId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(t => t.Tax)
+                  .WithMany()
+                  .HasForeignKey(t => t.TaxId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureOrderDiscount(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<OrderDiscount>(entity =>
+        {
+            entity.ToTable("OrderDiscounts");
+            entity.Property(d => d.Label).HasMaxLength(100).IsRequired();
+            entity.Property(d => d.Type).HasConversion<string>().HasMaxLength(20);
+            entity.Property(d => d.Value).HasPrecision(18, 3);
+            entity.Property(d => d.Amount).HasPrecision(18, 3);
+
+            entity.HasOne(d => d.Order)
+                  .WithMany(o => o.Discounts)
+                  .HasForeignKey(d => d.OrderId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

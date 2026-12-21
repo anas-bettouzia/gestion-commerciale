@@ -1,15 +1,13 @@
 import { Component, OnInit, inject, input, signal } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { VAT_RATE } from '../../core/models/order.model';
 import { NotificationService } from '../../core/services/notification.service';
 import { ProductService } from '../../core/services/product.service';
 import { ignoreHandledError } from '../../core/interceptors/error.interceptor';
 
 @Component({
   selector: 'app-product-form',
-  imports: [ReactiveFormsModule, RouterLink, DecimalPipe],
+  imports: [ReactiveFormsModule, RouterLink],
   template: `
     <a class="page-back" routerLink="/products"><i class="bi bi-arrow-left"></i> Produits</a>
     <header class="page-header">
@@ -53,7 +51,7 @@ import { ignoreHandledError } from '../../core/interceptors/error.interceptor';
         <div class="card-header">
           <div>
             <h2 class="card-title"><i class="bi bi-tag"></i> Prix et stock</h2>
-            <p class="card-description">Le prix est saisi hors taxes ; la TVA ({{ vatRate * 100 }} %) est ajoutée sur les commandes.</p>
+            <p class="card-description">Le prix est saisi hors taxes ; les taxes (TVA, timbre…) sont ajoutées sur les commandes.</p>
           </div>
         </div>
         <div class="card-body">
@@ -66,9 +64,6 @@ import { ignoreHandledError } from '../../core/interceptors/error.interceptor';
                 <span class="input-group-text">TND</span>
                 <div class="invalid-feedback">Le prix doit être positif.</div>
               </div>
-              @if (!invalid('unitPriceHT')) {
-                <div class="form-text">Soit {{ priceTTC() | number: '1.3-3' }} TND TTC.</div>
-              }
             </div>
             <div class="col-md-6">
               <label class="form-label" for="stockQuantity">Quantité en stock <span class="required">*</span></label>
@@ -105,7 +100,6 @@ export class ProductForm implements OnInit {
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder).nonNullable;
 
-  protected readonly vatRate = VAT_RATE;
   protected readonly saving = signal(false);
   protected readonly isEdit = signal(false);
 
@@ -130,10 +124,6 @@ export class ProductForm implements OnInit {
   invalid(field: string): boolean {
     const control = this.form.get(field);
     return !!control && control.invalid && control.touched;
-  }
-
-  priceTTC(): number {
-    return (Number(this.form.controls.unitPriceHT.value) || 0) * (1 + VAT_RATE);
   }
 
   save(): void {

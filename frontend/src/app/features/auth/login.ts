@@ -29,7 +29,7 @@ import { AuthService } from '../../core/services/auth.service';
             </li>
             <li>
               <span class="login-feature-icon"><i class="bi bi-receipt"></i></span>
-              <div><strong>Commandes</strong><span>Totaux HT, TVA et TTC automatiques, validation en un clic.</span></div>
+              <div><strong>Commandes</strong><span>Totaux HT, taxes et TTC automatiques, validation en un clic.</span></div>
             </li>
           </ul>
         </div>

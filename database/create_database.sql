@@ -263,3 +263,187 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221124419_OrderTaxes'
+)
+BEGIN
+    CREATE TABLE [Taxes] (
+        [Id] int NOT NULL IDENTITY,
+        [Label] nvarchar(100) NOT NULL,
+        [Type] nvarchar(20) NOT NULL,
+        [Value] decimal(18,3) NOT NULL,
+        [IsActive] bit NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_Taxes] PRIMARY KEY ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221124419_OrderTaxes'
+)
+BEGIN
+    CREATE TABLE [OrderTaxes] (
+        [Id] int NOT NULL IDENTITY,
+        [OrderId] int NOT NULL,
+        [TaxId] int NOT NULL,
+        [Label] nvarchar(100) NOT NULL,
+        [Type] nvarchar(20) NOT NULL,
+        [Value] decimal(18,3) NOT NULL,
+        [Amount] decimal(18,3) NOT NULL,
+        CONSTRAINT [PK_OrderTaxes] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_OrderTaxes_Orders_OrderId] FOREIGN KEY ([OrderId]) REFERENCES [Orders] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_OrderTaxes_Taxes_TaxId] FOREIGN KEY ([TaxId]) REFERENCES [Taxes] ([Id]) ON DELETE NO ACTION
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221124419_OrderTaxes'
+)
+BEGIN
+    CREATE INDEX [IX_OrderTaxes_OrderId] ON [OrderTaxes] ([OrderId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221124419_OrderTaxes'
+)
+BEGIN
+    CREATE INDEX [IX_OrderTaxes_TaxId] ON [OrderTaxes] ([TaxId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221124419_OrderTaxes'
+)
+BEGIN
+
+                    EXEC(N'INSERT INTO Taxes (Label, Type, Value, IsActive, CreatedAt)
+                    VALUES (N''TVA'', N''Percentage'', 19, 1, SYSUTCDATETIME())')
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221124419_OrderTaxes'
+)
+BEGIN
+
+                    EXEC(N'INSERT INTO OrderTaxes (OrderId, TaxId, Label, Type, Value, Amount)
+                    SELECT o.Id, t.Id, t.Label, t.Type, t.Value, o.TotalTTC - o.TotalHT
+                    FROM Orders o CROSS JOIN Taxes t
+                    WHERE t.Label = N''TVA''')
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221124419_OrderTaxes'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261221124419_OrderTaxes', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221130527_OrderDiscounts'
+)
+BEGIN
+    CREATE TABLE [OrderDiscounts] (
+        [Id] int NOT NULL IDENTITY,
+        [OrderId] int NOT NULL,
+        [Label] nvarchar(100) NOT NULL,
+        [Type] nvarchar(20) NOT NULL,
+        [Value] decimal(18,3) NOT NULL,
+        [Amount] decimal(18,3) NOT NULL,
+        CONSTRAINT [PK_OrderDiscounts] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_OrderDiscounts_Orders_OrderId] FOREIGN KEY ([OrderId]) REFERENCES [Orders] ([Id]) ON DELETE CASCADE
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221130527_OrderDiscounts'
+)
+BEGIN
+    CREATE INDEX [IX_OrderDiscounts_OrderId] ON [OrderDiscounts] ([OrderId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221130527_OrderDiscounts'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261221130527_OrderDiscounts', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221132704_OrderTotals'
+)
+BEGIN
+    ALTER TABLE [Orders] ADD [TotalDiscounts] decimal(18,3) NOT NULL DEFAULT 0.0;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221132704_OrderTotals'
+)
+BEGIN
+    ALTER TABLE [Orders] ADD [TotalTaxes] decimal(18,3) NOT NULL DEFAULT 0.0;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221132704_OrderTotals'
+)
+BEGIN
+
+                    EXEC(N'UPDATE Orders SET
+                        TotalDiscounts = ISNULL((SELECT SUM(d.Amount) FROM OrderDiscounts d WHERE d.OrderId = Orders.Id), 0),
+                        TotalTaxes = TotalTTC - TotalHT')
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221132704_OrderTotals'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261221132704_OrderTotals', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

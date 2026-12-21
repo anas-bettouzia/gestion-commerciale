@@ -50,15 +50,20 @@ public class OrderService : IOrderService
     {
         await EnsureClientExistsAsync(dto.ClientId);
         var lines = await BuildLinesAsync(dto.Lines);
+        var discounts = BuildDiscounts(dto.Discounts);
+        var taxes = await BuildTaxesAsync(dto.TaxIds);
 
         var order = new Order
         {
             ClientId = dto.ClientId,
             OrderDate = dto.OrderDate ?? DateTime.UtcNow,
             Status = OrderStatus.Draft,
-            Lines = lines
+            Lines = lines,
+            Discounts = discounts,
+            Taxes = taxes
         };
-        OrderPricing.ApplyTotals(order);
+        OrderCalculator.Recalculate(order);
+        EnsureDiscountsDoNotExceedLines(order);
 
         // Deux enregistrements dans une transaction : le numéro de commande utilise l'Id généré par SQL Server.
         await using var transaction = await _db.Database.BeginTransactionAsync();
@@ -79,12 +84,19 @@ public class OrderService : IOrderService
 
         await EnsureClientExistsAsync(dto.ClientId);
         var newLines = await BuildLinesAsync(dto.Lines);
+        var newDiscounts = BuildDiscounts(dto.Discounts);
+        var newTaxes = await BuildTaxesAsync(dto.TaxIds);
 
         _db.OrderLines.RemoveRange(order.Lines);
         order.Lines = newLines;
+        _db.OrderDiscounts.RemoveRange(order.Discounts);
+        order.Discounts = newDiscounts;
+        _db.OrderTaxes.RemoveRange(order.Taxes);
+        order.Taxes = newTaxes;
         order.ClientId = dto.ClientId;
         order.OrderDate = dto.OrderDate ?? order.OrderDate;
-        OrderPricing.ApplyTotals(order);
+        OrderCalculator.Recalculate(order);
+        EnsureDiscountsDoNotExceedLines(order);
 
         await _db.SaveChangesAsync();
         return await GetByIdAsync(order.Id);
@@ -102,7 +114,8 @@ public class OrderService : IOrderService
         _db.Orders.Remove(order);
         await _db.SaveChangesAsync();
     }
-
+    
+    
     public async Task<OrderDetailsDto> ValidateAsync(int id)
     {
         var order = await LoadOrderAsync(id, tracking: true);
@@ -156,6 +169,8 @@ public class OrderService : IOrderService
         var query = _db.Orders
             .Include(o => o.Client)
             .Include(o => o.Lines).ThenInclude(l => l.Product)
+            .Include(o => o.Discounts)
+            .Include(o => o.Taxes)
             .AsQueryable();
 
         if (!tracking)
@@ -212,12 +227,68 @@ public class OrderService : IOrderService
                 Product = product,
                 Quantity = quantity,
                 UnitPrice = product.UnitPriceHT,
-                LineTotal = OrderPricing.LineTotal(quantity, product.UnitPriceHT)
+                LineTotal = OrderCalculator.LineTotal(quantity, product.UnitPriceHT)
             });
         }
 
         return lines;
     }
+
+    private static List<OrderDiscount> BuildDiscounts(List<OrderDiscountSaveDto> requestedDiscounts)
+    {
+        foreach (var discount in requestedDiscounts)
+        {
+            OrderCalculator.EnsureValidValue("remise", discount.Type, discount.Value);
+        }
+
+        return requestedDiscounts.Select(d => new OrderDiscount
+        {
+            Label = d.Label.Trim(),
+            Type = d.Type,
+            Value = d.Value
+        }).ToList();
+    }
+
+    private static void EnsureDiscountsDoNotExceedLines(Order order)
+    {
+        if (order.TotalHT < 0)
+        {
+            throw new BusinessRuleException("Le total des remises ne peut pas dépasser le total des lignes.");
+        }
+    }
+
+    private async Task<List<OrderTax>> BuildTaxesAsync(List<int> taxIds)
+    {
+        var ids = taxIds.Distinct().ToList();
+        var taxes = await _db.Taxes
+            .Where(t => ids.Contains(t.Id))
+            .ToDictionaryAsync(t => t.Id);
+
+        var orderTaxes = new List<OrderTax>();
+        foreach (var taxId in ids)
+        {
+            if (!taxes.TryGetValue(taxId, out var tax))
+            {
+                throw new BusinessRuleException($"La taxe {taxId} n'existe pas.");
+            }
+
+            if (!tax.IsActive)
+            {
+                throw new BusinessRuleException($"La taxe « {tax.Label} » est inactive : elle ne peut pas être appliquée.");
+            }
+
+            orderTaxes.Add(new OrderTax
+            {
+                TaxId = tax.Id,
+                Label = tax.Label,
+                Type = tax.Type,
+                Value = tax.Value
+            });
+        }
+
+        return orderTaxes;
+    }
+    
 
     private static void EnsureEnoughStock(Product product, int quantity)
     {

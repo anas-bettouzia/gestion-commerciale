@@ -3,7 +3,8 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { ClientDetails } from '../../core/models/client.model';
-import { DELETE_BLOCKED_MESSAGE, EDIT_BLOCKED_MESSAGE, OrderDetails, VAT_RATE } from '../../core/models/order.model';
+import { DELETE_BLOCKED_MESSAGE, EDIT_BLOCKED_MESSAGE, OrderDetails } from '../../core/models/order.model';
+import { labelWithRate } from '../../core/models/amount.model';
 import { ClientService } from '../../core/services/client.service';
 import { ConfirmService } from '../../core/services/confirm.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -97,8 +98,18 @@ import { OrderPrint } from './order-print';
               </div>
               <div class="card-body border-top">
                 <dl class="totals totals-end">
+                  @if (o.discounts.length > 0) {
+                    <div><dt>Total des lignes</dt><dd>{{ o.subtotalHT | number: '1.3-3' }} TND</dd></div>
+                    @for (discount of o.discounts; track $index) {
+                      <div><dt>{{ labelWithRate(discount) }}</dt><dd>− {{ discount.amount | number: '1.3-3' }} TND</dd></div>
+                    }
+                    <div><dt>Total remises</dt><dd>− {{ o.totalDiscounts | number: '1.3-3' }} TND</dd></div>
+                  }
                   <div><dt>Total HT</dt><dd>{{ o.totalHT | number: '1.3-3' }} TND</dd></div>
-                  <div><dt>TVA ({{ vatRate * 100 }} %)</dt><dd>{{ o.totalVAT | number: '1.3-3' }} TND</dd></div>
+                  @for (tax of o.taxes; track tax.taxId) {
+                    <div><dt>{{ labelWithRate(tax) }}</dt><dd>{{ tax.amount | number: '1.3-3' }} TND</dd></div>
+                  }
+                  <div><dt>Total taxes</dt><dd>{{ o.totalTaxes | number: '1.3-3' }} TND</dd></div>
                   <div class="totals-grand"><dt>Total TTC</dt><dd>{{ o.totalTTC | number: '1.3-3' }} TND</dd></div>
                 </dl>
               </div>
@@ -179,7 +190,7 @@ export class OrderDetail implements OnInit {
   private readonly confirm = inject(ConfirmService);
   private readonly router = inject(Router);
 
-  protected readonly vatRate = VAT_RATE;
+  protected readonly labelWithRate = labelWithRate;
   protected readonly editBlocked = EDIT_BLOCKED_MESSAGE;
   protected readonly deleteBlocked = DELETE_BLOCKED_MESSAGE;
   protected readonly order = signal<OrderDetails | null>(null);

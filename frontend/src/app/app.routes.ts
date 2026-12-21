@@ -25,6 +25,10 @@ export const routes: Routes = [
       { path: 'orders/new', title: title('Nouvelle commande'), loadComponent: () => import('./features/orders/order-form').then((m) => m.OrderForm) },
       { path: 'orders/:id', title: title('Commande'), loadComponent: () => import('./features/orders/order-detail').then((m) => m.OrderDetail) },
       { path: 'orders/:id/edit', title: title('Modifier la commande'), loadComponent: () => import('./features/orders/order-form').then((m) => m.OrderForm) },
+
+      { path: 'taxes', title: title('Taxes'), loadComponent: () => import('./features/taxes/tax-list').then((m) => m.TaxList) },
+      { path: 'taxes/new', title: title('Nouvelle taxe'), loadComponent: () => import('./features/taxes/tax-form').then((m) => m.TaxForm) },
+      { path: 'taxes/:id/edit', title: title('Modifier la taxe'), loadComponent: () => import('./features/taxes/tax-form').then((m) => m.TaxForm) },
     ],
   },
   { path: '**', redirectTo: '' },

@@ -101,8 +101,92 @@
       </div>
     </section>
 
+    <section class="card card-table mt-4">
+      <div class="card-header">
+        <h2 class="card-title"><i class="bi bi-tags"></i> Remises</h2>
+        <span class="text-muted small">Calculées sur le total des lignes, avant les taxes</span>
+      </div>
+      @if (discounts.length > 0) {
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead>
+              <tr>
+                <th>Libellé</th>
+                <th style="width: 170px">Type</th>
+                <th style="width: 170px">Valeur</th>
+                <th class="text-end">Montant</th>
+                <th style="width: 56px"><span class="visually-hidden">Supprimer</span></th>
+              </tr>
+            </thead>
+            <tbody formArrayName="discounts">
+              @for (discount of discounts.controls; track discount; let i = $index) {
+                <tr [formGroupName]="i">
+                  <td style="min-width: 200px">
+                    <input class="form-control" formControlName="label" placeholder="Remise fidélité" aria-label="Libellé de la remise"
+                           [class.is-invalid]="discount.controls.label.invalid && discount.controls.label.touched" />
+                  </td>
+                  <td>
+                    <select class="form-select" formControlName="type" aria-label="Type de remise">
+                      <option value="Percentage">Pourcentage</option>
+                      <option value="FixedAmount">Montant fixe</option>
+                    </select>
+                  </td>
+                  <td>
+                    <div class="input-group">
+                      <input type="number" min="0" step="0.001" class="form-control" formControlName="value" aria-label="Valeur de la remise"
+                             [class.is-invalid]="(discount.controls.value.invalid && discount.controls.value.touched) || discountAbove100(discount)" />
+                      <span class="input-group-text">{{ discount.controls.type.value === 'Percentage' ? '%' : 'TND' }}</span>
+                    </div>
+                  </td>
+                  <td class="text-end text-nowrap fw-semibold">− {{ discountAmountOf(discount) | number: '1.3-3' }}</td>
+                  <td class="text-end">
+                    <button type="button" class="btn btn-icon btn-icon-danger" (click)="removeDiscount(i)"
+                            title="Supprimer la remise" aria-label="Supprimer la remise">
+                      <i class="bi bi-trash3"></i>
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      <div class="card-footer">
+        <button type="button" class="btn btn-white btn-sm" (click)="addDiscount()">
+          <i class="bi bi-plus-lg"></i> Ajouter une remise
+        </button>
+      </div>
+    </section>
+
     <div class="row g-4 align-items-start mt-0">
       <div class="col-lg-6 col-xl-7">
+        <section class="card mb-4">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title"><i class="bi bi-percent"></i> Taxes</h2>
+              <p class="card-description">Cochez les taxes à appliquer : elles s'ajoutent au total HT.</p>
+            </div>
+          </div>
+          <div class="card-body">
+            @for (tax of taxes(); track tax.id) {
+              <div class="form-check">
+                <input #taxBox class="form-check-input" type="checkbox" [id]="'tax-' + tax.id"
+                       [checked]="isTaxSelected(tax.id)" (change)="toggleTax(tax.id, taxBox.checked)" />
+                <label class="form-check-label" [for]="'tax-' + tax.id">
+                  {{ labelWithRate(tax) }}
+                  @if (tax.type === 'FixedAmount') {
+                    <span class="text-muted">· {{ tax.value | number: '1.3-3' }} TND</span>
+                  }
+                </label>
+              </div>
+            } @empty {
+              <p class="text-muted mb-0">Aucune taxe active : <a routerLink="/taxes">gérez les taxes</a>.</p>
+            }
+            @if (taxes().length > 0 && selectedTaxIds().length === 0) {
+              <p class="text-muted small mt-2 mb-0">Aucune taxe cochée : la commande est exonérée, le total TTC est égal au total HT.</p>
+            }
+          </div>
+        </section>
         <div class="alert alert-info d-flex gap-2 mb-0">
           <i class="bi bi-info-circle-fill"></i>
           <div>
@@ -119,10 +203,18 @@
           <div class="card-body">
             <dl class="totals">
               <div><dt>Articles</dt><dd>{{ itemCount() }}</dd></div>
-              <div><dt>Total HT</dt><dd>{{ totalHT() | number: '1.3-3' }} TND</dd></div>
-              <div><dt>TVA ({{ vatRate * 100 }} %)</dt><dd>{{ totalTTC() - totalHT() | number: '1.3-3' }} TND</dd></div>
-              <div class="totals-grand"><dt>Total TTC</dt><dd>{{ totalTTC() | number: '1.3-3' }} TND</dd></div>
+              <div><dt>Total des lignes</dt><dd>{{ totals().linesTotal | number: '1.3-3' }} TND</dd></div>
+              <div><dt>Total remises</dt><dd>− {{ totals().totalDiscounts | number: '1.3-3' }} TND</dd></div>
+              <div><dt>Total HT</dt><dd>{{ totals().totalHT | number: '1.3-3' }} TND</dd></div>
+              @for (tax of selectedTaxes(); track tax.id) {
+                <div><dt>{{ labelWithRate(tax) }}</dt><dd>{{ taxAmountOf(tax) | number: '1.3-3' }} TND</dd></div>
+              }
+              <div><dt>Total taxes</dt><dd>{{ totals().totalTaxes | number: '1.3-3' }} TND</dd></div>
+              <div class="totals-grand"><dt>Total TTC</dt><dd>{{ totals().totalTTC | number: '1.3-3' }} TND</dd></div>
             </dl>
+            @if (totals().totalHT < 0) {
+              <div class="alert alert-danger small mt-3 mb-0">Le total des remises dépasse le total des lignes.</div>
+            }
           </div>
           <div class="card-footer d-flex flex-wrap justify-content-end gap-2">
             <a class="btn btn-white" routerLink="/orders">Annuler</a>

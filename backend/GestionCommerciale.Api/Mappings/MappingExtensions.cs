@@ -90,12 +90,45 @@ public static class MappingExtensions
         product.StockQuantity = dto.StockQuantity;
     }
 
+    public static TaxDto ToDto(this Tax tax) => new()
+    {
+        Id = tax.Id,
+        Label = tax.Label,
+        Type = tax.Type.ToString(),
+        Value = tax.Value,
+        IsActive = tax.IsActive,
+        CreatedAt = tax.CreatedAt.AsUtc()
+    };
+
+    public static void ApplyTo(this TaxSaveDto dto, Tax tax)
+    {
+        tax.Label = dto.Label.Trim();
+        tax.Type = dto.Type;
+        tax.Value = dto.Value;
+        tax.IsActive = dto.IsActive;
+    }
+
     public static OrderSummaryDto ToSummaryDto(this Order order) => FillOrderSummary(new OrderSummaryDto(), order);
 
     public static OrderDetailsDto ToDetailsDto(this Order order)
     {
         var dto = FillOrderSummary(new OrderDetailsDto(), order);
-        dto.TotalVAT = order.TotalTTC - order.TotalHT;
+        dto.SubtotalHT = order.Lines.Sum(l => l.LineTotal);
+        dto.Discounts = order.Discounts.OrderBy(d => d.Id).Select(discount => new OrderDiscountDto
+        {
+            Label = discount.Label,
+            Type = discount.Type.ToString(),
+            Value = discount.Value,
+            Amount = discount.Amount
+        }).ToList();
+        dto.Taxes = order.Taxes.OrderBy(t => t.Id).Select(tax => new OrderTaxDto
+        {
+            TaxId = tax.TaxId,
+            Label = tax.Label,
+            Type = tax.Type.ToString(),
+            Value = tax.Value,
+            Amount = tax.Amount
+        }).ToList();
         dto.Lines = order.Lines.Select(line => new OrderLineDto
         {
             Id = line.Id,
@@ -120,6 +153,8 @@ public static class MappingExtensions
         dto.OrderDate = order.OrderDate.AsUtc();
         dto.Status = order.Status.ToString();
         dto.TotalHT = order.TotalHT;
+        dto.TotalDiscounts = order.TotalDiscounts;
+        dto.TotalTaxes = order.TotalTaxes;
         dto.TotalTTC = order.TotalTTC;
         return dto;
     }

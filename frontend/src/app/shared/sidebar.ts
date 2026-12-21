@@ -65,5 +65,6 @@ export class Sidebar {
     { link: '/clients', label: 'Clients', icon: 'bi-people' },
     { link: '/products', label: 'Produits', icon: 'bi-box-seam' },
     { link: '/orders', label: 'Commandes', icon: 'bi-receipt' },
+    { link: '/taxes', label: 'Taxes', icon: 'bi-percent' },
   ];
 }
